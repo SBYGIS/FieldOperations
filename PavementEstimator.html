@@ -13,7 +13,7 @@
     padding: 24px;
   }
   .sheet {
-    max-width: 720px;
+    max-width: 780px;
     margin: 0 auto;
     background: #fff;
     border: 1px solid #d9dee3;
@@ -37,30 +37,6 @@
     color: #cfe0ec;
     margin-top: 4px;
   }
-  .totals {
-    display: flex;
-    border-bottom: 1px solid #d9dee3;
-  }
-  .totals div {
-    flex: 1;
-    padding: 16px 24px;
-    text-align: center;
-    border-right: 1px solid #eef1f3;
-  }
-  .totals div:last-child { border-right: none; }
-  .totals .label {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: #5a6570;
-    margin-bottom: 4px;
-  }
-  .totals .value {
-    font-size: 20px;
-    font-weight: bold;
-    color: #0b3d5c;
-  }
-  .totals .cost { color: #0b7a3c; }
   table {
     width: 100%;
     border-collapse: collapse;
@@ -68,7 +44,7 @@
   }
   th, td {
     text-align: left;
-    padding: 10px 24px;
+    padding: 10px 20px;
     border-bottom: 1px solid #eef1f3;
   }
   th {
@@ -79,8 +55,23 @@
     background: #f8fafb;
   }
   td.num, th.num { text-align: right; }
+  tfoot td {
+    font-weight: bold;
+    background: #f8fafb;
+    border-top: 2px solid #0b3d5c;
+    border-bottom: none;
+  }
+  tfoot td.total-label {
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: #5a6570;
+  }
+  tfoot td.cost {
+    color: #0b7a3c;
+  }
   .toolbar {
-    max-width: 720px;
+    max-width: 780px;
     margin: 0 auto 16px auto;
     text-align: right;
   }
@@ -96,7 +87,7 @@
   }
   .toolbar button:hover { background: #092e46; }
   .status {
-    max-width: 720px;
+    max-width: 780px;
     margin: 0 auto 16px auto;
     color: #5a6570;
     font-size: 13px;
@@ -121,36 +112,34 @@
     <h1>Pavement Estimate Report</h1>
     <div class="date" id="reportDate"></div>
   </div>
-  <div class="totals">
-    <div>
-      <div class="label">Segments</div>
-      <div class="value" id="totalSegments">0</div>
-    </div>
-    <div>
-      <div class="label">Total Square Yards</div>
-      <div class="value" id="totalSY">0</div>
-    </div>
-    <div>
-      <div class="label">Estimated Cost</div>
-      <div class="value cost" id="totalCost">$0</div>
-    </div>
-  </div>
   <table>
     <thead>
       <tr>
         <th>Street</th>
+        <th>Treatment</th>
         <th class="num">Square Yards</th>
-        <th class="num">Est. Cost</th>
+        <th class="num">Cost / SY</th>
+        <th class="num">Estimated Cost</th>
       </tr>
     </thead>
     <tbody id="tableBody"></tbody>
+    <tfoot>
+      <tr>
+        <td class="total-label" colspan="2">Total</td>
+        <td class="num" id="totalSY">0</td>
+        <td class="num"></td>
+        <td class="num cost" id="totalCost">$0</td>
+      </tr>
+    </tfoot>
   </table>
 </div>
 
 <script>
   // ---- Configuration ----
-  const FEATURE_SERVICE_URL = "PASTE_YOUR_LAYER_REST_URL_HERE"; // e.g. https://services.arcgis.com/.../FeatureServer/0
+  const FEATURE_SERVICE_URL = "https://services6.arcgis.com/Hx8jJ6McXQ0jnqLk/arcgis/rest/services/Pavement_Estimated_Area/FeatureServer/0";
   const COST_PER_SY = 5;
+  const TREATMENT_LABEL = "Mill and Pave";
+  const SQM_TO_SY = 1.19599; // Shape__Area is in square meters (EPSG 26985)
   // ------------------------
 
   const params = new URLSearchParams(window.location.search);
@@ -160,8 +149,6 @@
 
   if (!ids) {
     statusEl.textContent = 'No feature IDs were provided in the URL.';
-  } else if (FEATURE_SERVICE_URL.indexOf('PASTE_YOUR') === 0) {
-    statusEl.textContent = 'Feature service URL is not configured yet. Edit FEATURE_SERVICE_URL in report.html.';
   } else {
     loadReport(ids);
   }
@@ -170,7 +157,7 @@
     try {
       const queryUrl = FEATURE_SERVICE_URL + '/query'
         + '?objectIds=' + encodeURIComponent(idString)
-        + '&outFields=' + encodeURIComponent('OBJECTID,STREET,NAME,Shape__Area')
+        + '&outFields=' + encodeURIComponent('OBJECTID,STREET,Shape__Area')
         + '&f=json';
 
       const resp = await fetch(queryUrl);
@@ -188,38 +175,50 @@
         return;
       }
 
-      let totalSY = 0;
-      const rows = features.map(f => {
+      // Group by street name, summing square yards per street
+      const streetTotals = {};
+
+      features.forEach(f => {
         const attrs = f.attributes;
-        const street = attrs.STREET || attrs.NAME || 'Unnamed segment';
+        const street = attrs.STREET || 'Unnamed segment';
         const shapeArea = Number(attrs.Shape__Area) || 0;
-        const sy = shapeArea / 9; // Shape__Area assumed to be in square feet
-        totalSY += sy;
-        const cost = sy * COST_PER_SY;
-        return { street, sy, cost };
+        const sy = shapeArea * SQM_TO_SY;
+
+        if (!streetTotals[street]) {
+          streetTotals[street] = 0;
+        }
+        streetTotals[street] += sy;
       });
 
-      // Sort alphabetically by street for a cleaner report
-      rows.sort((a, b) => a.street.localeCompare(b.street));
+      const rows = Object.keys(streetTotals)
+        .sort((a, b) => a.localeCompare(b))
+        .map(street => {
+          const sy = streetTotals[street];
+          const cost = sy * COST_PER_SY;
+          return { street, sy, cost };
+        });
 
+      const totalSY = rows.reduce((sum, r) => sum + r.sy, 0);
       const totalCost = totalSY * COST_PER_SY;
 
       document.getElementById('reportDate').textContent =
         'Generated ' + new Date().toLocaleDateString();
-      document.getElementById('totalSegments').textContent = features.length;
-      document.getElementById('totalSY').textContent =
-        totalSY.toLocaleString(undefined, { maximumFractionDigits: 0 });
-      document.getElementById('totalCost').textContent =
-        '$' + totalCost.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
       const tbody = document.getElementById('tableBody');
       tbody.innerHTML = rows.map(r => `
         <tr>
           <td>${r.street}</td>
+          <td>${TREATMENT_LABEL}</td>
           <td class="num">${r.sy.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
+          <td class="num">$${COST_PER_SY.toFixed(2)}</td>
           <td class="num">$${r.cost.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
         </tr>
       `).join('');
+
+      document.getElementById('totalSY').textContent =
+        totalSY.toLocaleString(undefined, { maximumFractionDigits: 0 });
+      document.getElementById('totalCost').textContent =
+        '$' + totalCost.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
       statusEl.style.display = 'none';
       document.getElementById('sheet').style.display = 'block';
