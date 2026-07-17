@@ -170,7 +170,7 @@
     try {
       const queryUrl = FEATURE_SERVICE_URL + '/query'
         + '?objectIds=' + encodeURIComponent(idString)
-        + '&outFields=' + encodeURIComponent('OBJECTID,STREET,NAME,SquareYards')
+        + '&outFields=' + encodeURIComponent('OBJECTID,STREET,NAME,Shape__Area')
         + '&f=json';
 
       const resp = await fetch(queryUrl);
@@ -192,7 +192,8 @@
       const rows = features.map(f => {
         const attrs = f.attributes;
         const street = attrs.STREET || attrs.NAME || 'Unnamed segment';
-        const sy = Number(attrs.SquareYards) || 0;
+        const shapeArea = Number(attrs.Shape__Area) || 0;
+        const sy = shapeArea / 9; // Shape__Area assumed to be in square feet
         totalSY += sy;
         const cost = sy * COST_PER_SY;
         return { street, sy, cost };
@@ -207,7 +208,7 @@
         'Generated ' + new Date().toLocaleDateString();
       document.getElementById('totalSegments').textContent = features.length;
       document.getElementById('totalSY').textContent =
-        totalSY.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        totalSY.toLocaleString(undefined, { maximumFractionDigits: 0 });
       document.getElementById('totalCost').textContent =
         '$' + totalCost.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -215,7 +216,7 @@
       tbody.innerHTML = rows.map(r => `
         <tr>
           <td>${r.street}</td>
-          <td class="num">${r.sy.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+          <td class="num">${r.sy.toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>
           <td class="num">$${r.cost.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
         </tr>
       `).join('');
