@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pavement Estimate Report</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f8;
+    color: #1c2b36;
+    margin: 0;
+    padding: 24px;
+  }
+  .sheet {
+    max-width: 720px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #d9dee3;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .header {
+    background: #0b3d5c;
+    color: #fff;
+    padding: 18px 24px;
+  }
+  .header h1 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+  .header .date {
+    font-size: 12px;
+    color: #cfe0ec;
+    margin-top: 4px;
+  }
+  .totals {
+    display: flex;
+    border-bottom: 1px solid #d9dee3;
+  }
+  .totals div {
+    flex: 1;
+    padding: 16px 24px;
+    text-align: center;
+    border-right: 1px solid #eef1f3;
+  }
+  .totals div:last-child { border-right: none; }
+  .totals .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #5a6570;
+    margin-bottom: 4px;
+  }
+  .totals .value {
+    font-size: 20px;
+    font-weight: bold;
+    color: #0b3d5c;
+  }
+  .totals .cost { color: #0b7a3c; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 24px;
+    border-bottom: 1px solid #eef1f3;
+  }
+  th {
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: #5a6570;
+    background: #f8fafb;
+  }
+  td.num, th.num { text-align: right; }
+  .toolbar {
+    max-width: 720px;
+    margin: 0 auto 16px auto;
+    text-align: right;
+  }
+  .toolbar button {
+    background: #0b3d5c;
+    color: #fff;
+    border: none;
+    padding: 9px 18px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .toolbar button:hover { background: #092e46; }
+  .status {
+    max-width: 720px;
+    margin: 0 auto 16px auto;
+    color: #5a6570;
+    font-size: 13px;
+  }
+  @media print {
+    .toolbar { display: none; }
+    body { background: #fff; padding: 0; }
+    .sheet { box-shadow: none; border: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="window.print()">Print Report</button>
+</div>
+
+<div class="status" id="status">Loading selected segments...</div>
+
+<div class="sheet" id="sheet" style="display:none;">
+  <div class="header">
+    <h1>Pavement Estimate Report</h1>
+    <div class="date" id="reportDate"></div>
+  </div>
+  <div class="totals">
+    <div>
+      <div class="label">Segments</div>
+      <div class="value" id="totalSegments">0</div>
+    </div>
+    <div>
+      <div class="label">Total Square Yards</div>
+      <div class="value" id="totalSY">0</div>
+    </div>
+    <div>
+      <div class="label">Estimated Cost</div>
+      <div class="value cost" id="totalCost">$0</div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Street</th>
+        <th class="num">Square Yards</th>
+        <th class="num">Est. Cost</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<script>
+  // ---- Configuration ----
+  const FEATURE_SERVICE_URL = "PASTE_YOUR_LAYER_REST_URL_HERE"; // e.g. https://services.arcgis.com/.../FeatureServer/0
+  const COST_PER_SY = 5;
+  // ------------------------
+
+  const params = new URLSearchParams(window.location.search);
+  const ids = params.get('ids');
+
+  const statusEl = document.getElementById('status');
+
+  if (!ids) {
+    statusEl.textContent = 'No feature IDs were provided in the URL.';
+  } else if (FEATURE_SERVICE_URL.indexOf('PASTE_YOUR') === 0) {
+    statusEl.textContent = 'Feature service URL is not configured yet. Edit FEATURE_SERVICE_URL in report.html.';
+  } else {
+    loadReport(ids);
+  }
+
+  async function loadReport(idString) {
+    try {
+      const queryUrl = FEATURE_SERVICE_URL + '/query'
+        + '?objectIds=' + encodeURIComponent(idString)
+        + '&outFields=' + encodeURIComponent('OBJECTID,STREET,NAME,SquareYards')
+        + '&f=json';
+
+      const resp = await fetch(queryUrl);
+      const data = await resp.json();
+
+      if (data.error) {
+        statusEl.textContent = 'Error querying layer: ' + data.error.message;
+        return;
+      }
+
+      const features = data.features || [];
+
+      if (features.length === 0) {
+        statusEl.textContent = 'No matching features were found for the given IDs.';
+        return;
+      }
+
+      let totalSY = 0;
+      const rows = features.map(f => {
+        const attrs = f.attributes;
+        const street = attrs.STREET || attrs.NAME || 'Unnamed segment';
+        const sy = Number(attrs.SquareYards) || 0;
+        totalSY += sy;
+        const cost = sy * COST_PER_SY;
+        return { street, sy, cost };
+      });
+
+      // Sort alphabetically by street for a cleaner report
+      rows.sort((a, b) => a.street.localeCompare(b.street));
+
+      const totalCost = totalSY * COST_PER_SY;
+
+      document.getElementById('reportDate').textContent =
+        'Generated ' + new Date().toLocaleDateString();
+      document.getElementById('totalSegments').textContent = features.length;
+      document.getElementById('totalSY').textContent =
+        totalSY.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      document.getElementById('totalCost').textContent =
+        '$' + totalCost.toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.street}</td>
+          <td class="num">${r.sy.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+          <td class="num">$${r.cost.toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+        </tr>
+      `).join('');
+
+      statusEl.style.display = 'none';
+      document.getElementById('sheet').style.display = 'block';
+
+    } catch (err) {
+      statusEl.textContent = 'Failed to load report: ' + err.message;
+    }
+  }
+</script>
+
+</body>
+</html>
