@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+
+<meta
+  name="viewport"
+  content="width=device-width, initial-scale=1.0"
+>
+
+<title>Pavement Estimate Report</title>
+
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f4f6f8;
+    color: #1c2b36;
+    margin: 0;
+    padding: 24px;
+  }
+
+  .toolbar,
+  .status,
+  .sheet {
+    max-width: 1300px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .toolbar {
+    margin-bottom: 16px;
+    text-align: right;
+  }
+
+  .toolbar button {
+    background: #0b3d5c;
+    color: #ffffff;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  .toolbar button:hover {
+    background: #092e46;
+  }
+
+  .status {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    background: #ffffff;
+    border: 1px solid #d9dee3;
+    border-radius: 6px;
+    color: #5a6570;
+    font-size: 13px;
+  }
+
+  .status.error {
+    color: #a12622;
+    background: #fff4f3;
+    border-color: #e4b4b1;
+  }
+
+  .sheet {
+    background: #ffffff;
+    border: 1px solid #d9dee3;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  }
+
+  .header {
+    background: #0b3d5c;
+    color: #ffffff;
+    padding: 20px 24px;
+  }
+
+  .header h1 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .header-details {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 6px;
+    color: #cfe0ec;
+    font-size: 12px;
+  }
+
+  .summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(160px, 1fr));
+    gap: 1px;
+    background: #d9dee3;
+    border-bottom: 1px solid #d9dee3;
+  }
+
+  .summary-item {
+    background: #f8fafb;
+    padding: 16px 20px;
+  }
+
+  .summary-label {
+    color: #5a6570;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .summary-value {
+    margin-top: 5px;
+    color: #0b3d5c;
+    font-size: 20px;
+    font-weight: bold;
+  }
+
+  .summary-value.cost {
+    color: #0b7a3c;
+  }
+
+  .table-container {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    min-width: 1200px;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th,
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid #eef1f3;
+    vertical-align: middle;
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    background: #f8fafb;
+    color: #5a6570;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  td {
+    white-space: nowrap;
+  }
+
+  tbody tr:nth-child(even) {
+    background: #fbfcfd;
+  }
+
+  tbody tr:hover {
+    background: #eef6fa;
+  }
+
+  th.num,
+  td.num {
+    text-align: right;
+  }
+
+  td.street {
+    min-width: 170px;
+    font-weight: bold;
+    white-space: normal;
+  }
+
+  td.treatment {
+    min-width: 140px;
+    white-space: normal;
+  }
+
+  td.currency {
+    color: #175a35;
+  }
+
+  tfoot td {
+    background: #f8fafb;
+    border-top: 2px solid #0b3d5c;
+    border-bottom: none;
+    font-weight: bold;
+  }
+
+  tfoot td.total-label {
+    color: #5a6570;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  tfoot td.total-cost {
+    color: #0b7a3c;
+  }
+
+  .footer-note {
+    padding: 12px 20px;
+    background: #f8fafb;
+    border-top: 1px solid #eef1f3;
+    color: #6c757d;
+    font-size: 11px;
+  }
+
+  @media screen and (max-width: 900px) {
+    body {
+      padding: 12px;
+    }
+
+    .summary {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media print {
+    @page {
+      size: landscape;
+      margin: 0.35in;
+    }
+
+    body {
+      background: #ffffff;
+      padding: 0;
+    }
+
+    .toolbar,
+    .status {
+      display: none !important;
+    }
+
+    .sheet {
+      max-width: none;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .table-container {
+      overflow: visible;
+    }
+
+    table {
+      min-width: 0;
+      font-size: 8px;
+    }
+
+    th,
+    td {
+      padding: 5px 6px;
+    }
+
+    th {
+      position: static;
+      font-size: 7px;
+    }
+
+    .summary-item {
+      padding: 10px 12px;
+    }
+
+    .summary-value {
+      font-size: 16px;
+    }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="toolbar">
+  <button type="button" onclick="window.print()">
+    Print Report
+  </button>
+</div>
+
+<div class="status" id="status">
+  Loading selected pavement segments...
+</div>
+
+<div class="sheet" id="sheet" style="display: none;">
+
+  <div class="header">
+    <h1>Pavement Estimate Report</h1>
+
+    <div class="header-details">
+      <span id="reportDate"></span>
+      <span id="featureCount"></span>
+      <span id="groupCount"></span>
+    </div>
+  </div>
+
+  <div class="summary">
+    <div class="summary-item">
+      <div class="summary-label">Total Square Yards</div>
+      <div class="summary-value" id="summarySY">0</div>
+    </div>
+
+    <div class="summary-item">
+      <div class="summary-label">Paving Cost</div>
+      <div class="summary-value cost" id="summaryPavingCost">
+        $0.00
+      </div>
+    </div>
+
+    <div class="summary-item">
+      <div class="summary-label">ADA Ramps</div>
+      <div class="summary-value" id="summaryADACount">0</div>
+    </div>
+
+    <div class="summary-item">
+      <div class="summary-label">Total With ADA</div>
+      <div class="summary-value cost" id="summaryCostWithADA">
+        $0.00
+      </div>
+    </div>
+  </div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Street</th>
+          <th>Fiscal Year</th>
+          <th>Treatment</th>
+          <th class="num">Square Feet</th>
+          <th class="num">Square Meters</th>
+          <th class="num">Square Yards</th>
+          <th class="num">Cost / SY</th>
+          <th class="num">Paving Cost</th>
+          <th class="num">ADA Count</th>
+          <th class="num">ADA Cost</th>
+          <th class="num">Cost With ADA</th>
+        </tr>
+      </thead>
+
+      <tbody id="tableBody"></tbody>
+
+      <tfoot>
+        <tr>
+          <td class="total-label" colspan="3">Report Total</td>
+          <td class="num" id="totalSquareFeet">0</td>
+          <td class="num" id="totalSquareMeters">0</td>
+          <td class="num" id="totalSquareYards">0</td>
+          <td class="num">—</td>
+          <td class="num total-cost" id="totalPavingCost">
+            $0.00
+          </td>
+          <td class="num" id="totalADACount">0</td>
+          <td class="num total-cost" id="totalADACost">
+            $0.00
+          </td>
+          <td class="num total-cost" id="totalCostWithADA">
+            $0.00
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="footer-note">
+    Values shown in this report are retrieved directly from the selected
+    feature-service records.
+  </div>
+</div>
+
+<script>
+  // ---------------------------------------------------------
+  // Configuration
+  // ---------------------------------------------------------
+
+  const FEATURE_SERVICE_URL =
+    "https://services6.arcgis.com/Hx8jJ6McXQ0jnqLk/" +
+    "arcgis/rest/services/Pavement_Estimated_Area/" +
+    "FeatureServer/0";
+
+  /*
+   * STREET is retained from the original code.
+   * Change this value if the actual street-name field differs.
+   */
+  const STREET_FIELD = "STREET";
+
+  const REPORT_FIELDS = [
+    "OBJECTID",
+    STREET_FIELD,
+    "SquareYards",
+    "TreatmentType",
+    "CostSY",
+    "PavingCost",
+    "CostWithADA",
+    "ADACount",
+    "ADACost",
+    "FiscalYear",
+    "SQ_FEET",
+    "SQ_METERS"
+  ];
+
+  // ---------------------------------------------------------
+  // Formatting
+  // ---------------------------------------------------------
+
+  const wholeNumberFormatter = new Intl.NumberFormat(undefined, {
+    maximumFractionDigits: 0
+  });
+
+  const areaFormatter = new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2
+  });
+
+  const currencyFormatter = new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+
+  // ---------------------------------------------------------
+  // Read selected object IDs from the URL
+  //
+  // Example:
+  // report.html?ids=1,2,3,4
+  // ---------------------------------------------------------
+
+  const params = new URLSearchParams(window.location.search);
+  const idParameter = params.get("ids");
+
+  const statusElement = document.getElementById("status");
+
+  if (!idParameter) {
+    showError(
+      "No feature IDs were provided. Add selected object IDs to the " +
+      "URL using ?ids=1,2,3."
+    );
+  } else {
+    const validObjectIds = cleanObjectIds(idParameter);
+
+    if (!validObjectIds) {
+      showError(
+        "The IDs parameter did not contain any valid numeric object IDs."
+      );
+    } else {
+      loadReport(validObjectIds);
+    }
+  }
+
+  // ---------------------------------------------------------
+  // Main report function
+  // ---------------------------------------------------------
+
+  async function loadReport(objectIds) {
+    try {
+      statusElement.textContent =
+        "Querying selected pavement segments...";
+
+      const queryParameters = new URLSearchParams({
+        objectIds: objectIds,
+        outFields: REPORT_FIELDS.join(","),
+        returnGeometry: "false",
+        returnDomainNames: "true",
+        f: "json"
+      });
+
+      const queryUrl =
+        FEATURE_SERVICE_URL +
+        "/query?" +
+        queryParameters.toString();
+
+      const response = await fetch(queryUrl);
+
+      if (!response.ok) {
+        throw new Error(
+          "The feature-service request returned HTTP " +
+          response.status +
+          "."
+        );
+      }
+
+      const data = await response.json();
+
+      if (data.error) {
+        const details =
+          data.error.details && data.error.details.length
+            ? " " + data.error.details.join(" ")
+            : "";
+
+        throw new Error(
+          (data.error.message || "ArcGIS query error.") + details
+        );
+      }
+
+      const features = data.features || [];
+
+      if (features.length === 0) {
+        showError(
+          "No matching features were found for the provided object IDs."
+        );
+        return;
+      }
+
+      const rows = groupFeatures(features);
+      const totals = calculateTotals(rows);
+
+      populateReport(rows, totals, features.length);
+
+    } catch (error) {
+      console.error(error);
+      showError("Failed to load report: " + error.message);
+    }
+  }
+
+  // ---------------------------------------------------------
+  // Group selected records
+  //
+  // Records are grouped by:
+  //   Street
+  //   Fiscal Year
+  //   Treatment Type
+  //   Cost per Square Yard
+  // ---------------------------------------------------------
+
+  function groupFeatures(features) {
+    const groupedRecords = new Map();
+
+    features.forEach(function(feature) {
+      const attributes = feature.attributes || {};
+
+      const street = cleanText(
+        attributes[STREET_FIELD],
+        "Unnamed segment"
+      );
+
+      const fiscalYear = cleanText(
+        attributes.FiscalYear,
+        "Not assigned"
+      );
+
+      const treatmentType = cleanText(
+        attributes.TreatmentType,
+        "Not assigned"
+      );
+
+      const costSY = toNullableNumber(attributes.CostSY);
+
+      const groupKey = JSON.stringify([
+        street,
+        fiscalYear,
+        treatmentType,
+        costSY
+      ]);
+
+      if (!groupedRecords.has(groupKey)) {
+        groupedRecords.set(groupKey, {
+          street: street,
+          fiscalYear: fiscalYear,
+          treatmentType: treatmentType,
+          squareFeet: 0,
+          squareMeters: 0,
+          squareYards: 0,
+          costSY: costSY,
+          pavingCost: 0,
+          adaCount: 0,
+          adaCost: 0,
+          costWithADA: 0
+        });
+      }
+
+      const row = groupedRecords.get(groupKey);
+
+      row.squareFeet += toNumber(attributes.SQ_FEET);
+      row.squareMeters += toNumber(attributes.SQ_METERS);
+      row.squareYards += toNumber(attributes.SquareYards);
+      row.pavingCost += toNumber(attributes.PavingCost);
+      row.adaCount += toNumber(attributes.ADACount);
+      row.adaCost += toNumber(attributes.ADACost);
+      row.costWithADA += toNumber(attributes.CostWithADA);
+    });
+
+    return Array.from(groupedRecords.values()).sort(function(a, b) {
+      const yearComparison =
+        a.fiscalYear.localeCompare(
+          b.fiscalYear,
+          undefined,
+          { numeric: true }
+        );
+
+      if (yearComparison !== 0) {
+        return yearComparison;
+      }
+
+      const streetComparison = a.street.localeCompare(b.street);
+
+      if (streetComparison !== 0) {
+        return streetComparison;
+      }
+
+      return a.treatmentType.localeCompare(b.treatmentType);
+    });
+  }
+
+  // ---------------------------------------------------------
+  // Calculate report totals
+  // ---------------------------------------------------------
+
+  function calculateTotals(rows) {
+    return rows.reduce(
+      function(totals, row) {
+        totals.squareFeet += row.squareFeet;
+        totals.squareMeters += row.squareMeters;
+        totals.squareYards += row.squareYards;
+        totals.pavingCost += row.pavingCost;
+        totals.adaCount += row.adaCount;
+        totals.adaCost += row.adaCost;
+        totals.costWithADA += row.costWithADA;
+
+        return totals;
+      },
+      {
+        squareFeet: 0,
+        squareMeters: 0,
+        squareYards: 0,
+        pavingCost: 0,
+        adaCount: 0,
+        adaCost: 0,
+        costWithADA: 0
+      }
+    );
+  }
+
+  // ---------------------------------------------------------
+  // Display report
+  // ---------------------------------------------------------
+
+  function populateReport(rows, totals, featureCount) {
+    const tableBody = document.getElementById("tableBody");
+
+    tableBody.innerHTML = rows.map(function(row) {
+      return `
+        <tr>
+          <td class="street">${escapeHtml(row.street)}</td>
+
+          <td>${escapeHtml(row.fiscalYear)}</td>
+
+          <td class="treatment">
+            ${escapeHtml(row.treatmentType)}
+          </td>
+
+          <td class="num">
+            ${formatArea(row.squareFeet)}
+          </td>
+
+          <td class="num">
+            ${formatArea(row.squareMeters)}
+          </td>
+
+          <td class="num">
+            ${formatArea(row.squareYards)}
+          </td>
+
+          <td class="num currency">
+            ${formatNullableCurrency(row.costSY)}
+          </td>
+
+          <td class="num currency">
+            ${formatCurrency(row.pavingCost)}
+          </td>
+
+          <td class="num">
+            ${formatWholeNumber(row.adaCount)}
+          </td>
+
+          <td class="num currency">
+            ${formatCurrency(row.adaCost)}
+          </td>
+
+          <td class="num currency">
+            ${formatCurrency(row.costWithADA)}
+          </td>
+        </tr>
+      `;
+    }).join("");
+
+    document.getElementById("reportDate").textContent =
+      "Generated " +
+      new Date().toLocaleString(undefined, {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      });
+
+    document.getElementById("featureCount").textContent =
+      featureCount +
+      (featureCount === 1
+        ? " selected feature"
+        : " selected features");
+
+    document.getElementById("groupCount").textContent =
+      rows.length +
+      (rows.length === 1
+        ? " report row"
+        : " report rows");
+
+    // Summary cards
+    setText("summarySY", formatArea(totals.squareYards));
+    setText("summaryPavingCost", formatCurrency(totals.pavingCost));
+    setText("summaryADACount", formatWholeNumber(totals.adaCount));
+    setText(
+      "summaryCostWithADA",
+      formatCurrency(totals.costWithADA)
+    );
+
+    // Footer totals
+    setText("totalSquareFeet", formatArea(totals.squareFeet));
+    setText("totalSquareMeters", formatArea(totals.squareMeters));
+    setText("totalSquareYards", formatArea(totals.squareYards));
+    setText("totalPavingCost", formatCurrency(totals.pavingCost));
+    setText("totalADACount", formatWholeNumber(totals.adaCount));
+    setText("totalADACost", formatCurrency(totals.adaCost));
+    setText(
+      "totalCostWithADA",
+      formatCurrency(totals.costWithADA)
+    );
+
+    statusElement.style.display = "none";
+    document.getElementById("sheet").style.display = "block";
+  }
+
+  // ---------------------------------------------------------
+  // Helper functions
+  // ---------------------------------------------------------
+
+  function cleanObjectIds(value) {
+    return value
+      .split(",")
+      .map(function(id) {
+        return id.trim();
+      })
+      .filter(function(id) {
+        return /^\d+$/.test(id);
+      })
+      .join(",");
+  }
+
+  function toNumber(value) {
+    if (
+      value === null ||
+      value === undefined ||
+      value === ""
+    ) {
+      return 0;
+    }
+
+    const number = Number(value);
+    return Number.isFinite(number) ? number : 0;
+  }
+
+  function toNullableNumber(value) {
+    if (
+      value === null ||
+      value === undefined ||
+      value === ""
+    ) {
+      return null;
+    }
+
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+
+  function cleanText(value, fallbackValue) {
+    if (
+      value === null ||
+      value === undefined ||
+      String(value).trim() === ""
+    ) {
+      return fallbackValue;
+    }
+
+    return String(value).trim();
+  }
+
+  function formatArea(value) {
+    return areaFormatter.format(toNumber(value));
+  }
+
+  function formatWholeNumber(value) {
+    return wholeNumberFormatter.format(toNumber(value));
+  }
+
+  function formatCurrency(value) {
+    return currencyFormatter.format(toNumber(value));
+  }
+
+  function formatNullableCurrency(value) {
+    return value === null
+      ? "—"
+      : currencyFormatter.format(value);
+  }
+
+  function setText(elementId, value) {
+    document.getElementById(elementId).textContent = value;
+  }
+
+  function showError(message) {
+    statusElement.textContent = message;
+    statusElement.classList.add("error");
+    statusElement.style.display = "block";
+    document.getElementById("sheet").style.display = "none";
+  }
+
+  function escapeHtml(value) {
+    return String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+</script>
+
+</body>
+</html>
